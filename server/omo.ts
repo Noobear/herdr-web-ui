@@ -234,6 +234,10 @@ const sessionDir = (cwd: string, agentDir: string) => join(agentDir, "sessions",
 // both ways.
 const HOLDER_START_TOLERANCE_MS = 3000;
 const HOLDER_START_LATE_MS = 60_000;
+// "now minus uptime" drifts on a long-running Mac as its clock is corrected (3.7 s after five days
+// of uptime), so a record's boot and ours are the same boot within half a minute; a reboot or
+// another host still differs by far more.
+const HOLDER_BOOT_TOLERANCE_MS = 30_000;
 
 /** This host's boot instant as omo records it: the wall clock minus uptime, in whole seconds. null if unreadable. */
 export function hostBootAt(now = Date.now()): number | null {
@@ -265,7 +269,7 @@ export function heldSessionIds(dir: string, pid: number, startedAt: number | nul
       if (cwd !== undefined && record.cwd !== cwd) continue;
       if (startedAt !== null) {
         if (typeof record.processStartedAtMs !== "number") continue;
-        const thisBoot = bootAt !== null && typeof record.bootAtMs === "number" && Math.abs(record.bootAtMs - bootAt) <= HOLDER_START_TOLERANCE_MS;
+        const thisBoot = bootAt !== null && typeof record.bootAtMs === "number" && Math.abs(record.bootAtMs - bootAt) <= HOLDER_BOOT_TOLERANCE_MS;
         const lag = record.processStartedAtMs - startedAt;
         if (lag < -HOLDER_START_TOLERANCE_MS || lag > (thisBoot ? HOLDER_START_LATE_MS : HOLDER_START_TOLERANCE_MS)) continue;
       }

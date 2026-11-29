@@ -142,6 +142,7 @@ it("keeps a holder whose runtime came up seconds after the kernel started its pr
     hold("other-host", 55, 106_958, boot + 600_000);
     hold("no-boot", 56, 106_958);
     hold("no-boot-in-time", 57, 102_000);
+    hold("drifted-boot", 58, 109_300, boot - 3700); // personal build: a long-running Mac's boot estimate drifts
     expect(heldSessionIds(dir, 51, 100_000, undefined, boot)).toEqual(["late-3500"]);
     expect(heldSessionIds(dir, 52, 100_000, "/project", boot)).toEqual(["late-6958"]);
     expect(heldSessionIds(dir, 52, 100_000, "/elsewhere", boot)).toEqual([]);
@@ -150,6 +151,7 @@ it("keeps a holder whose runtime came up seconds after the kernel started its pr
     expect(heldSessionIds(dir, 55, 100_000, undefined, boot)).toEqual([]);
     expect(heldSessionIds(dir, 56, 100_000, undefined, boot)).toEqual([]);
     expect(heldSessionIds(dir, 57, 100_000, undefined, boot)).toEqual(["no-boot-in-time"]);
+    expect(heldSessionIds(dir, 58, 100_000, undefined, boot)).toEqual(["drifted-boot"]);
     expect(heldSessionIds(dir, 52, 100_000, undefined, null)).toEqual([]);
     expect(heldSessionIds(dir, 57, 100_000, undefined, null)).toEqual(["no-boot-in-time"]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
