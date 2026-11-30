@@ -31,7 +31,7 @@ describe("Settings > Agents > Let agents call other agents", () => {
   });
 
   const mount = (watching = false, shown = agents) => page.render(createElement(SettingsProvider, null, createElement(AgentCallsRows, { agents: shown, watching })));
-  const toggle = () => page.one<HTMLButtonElement>('[role="switch"]');
+  const toggle = () => page.container.querySelector<HTMLButtonElement>('[role="switch"]')!;
   const chips = () => [...page.container.querySelectorAll<HTMLButtonElement>('button[class="settings-chip"]')];
 
   it("starts on with installed ACP agents already selected", async () => {
@@ -51,6 +51,18 @@ describe("Settings > Agents > Let agents call other agents", () => {
       { level: "view", depth: 1, harnesses: ["claude", "codex", "copilot", "agy", "gjc", "gemini", "kiro", "kimi", "qwen", "omo", "omp"] },
     ]);
     expect(chips()).toHaveLength(0);
+  });
+
+  it("turns Lead agents on and off as this PC's own grant, offered only while agents may call others", async () => {
+    await mount();
+    const lead = () => page.container.querySelectorAll<HTMLButtonElement>('[role="switch"]')[1];
+    expect(lead()?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => { lead()!.click(); });
+    expect(saved.at(-1)).toMatchObject({ level: "start", lead: true });
+    await act(async () => { lead()!.click(); });
+    expect(saved.at(-1)).not.toHaveProperty("lead");
+    await act(async () => { toggle().click(); });
+    expect(lead()).toBeUndefined();
   });
 
   it("offers installed ACP agents even at unknown versions but omits agents no wire can open for an agent", async () => {
@@ -92,5 +104,26 @@ describe("Settings > Agents > Let agents call other agents", () => {
   it("cannot be changed from a watching device", async () => {
     await mount(true);
     expect(toggle().disabled).toBe(true);
+  });
+});
+
+describe("Settings > Agents > Always allowed on other PCs", () => {
+  it("lists the owner's pairs and takes one back from its row", async () => {
+    const page = openPage();
+    let pairs = [{ id: "g1", caller: "claude", pane: "t1", machine: { id: "m-desk", name: "desk" }, by: "phone", at: 1 }];
+    const asked: string[] = [];
+    const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async (url: string | URL | Request, init?: RequestInit) => {
+      asked.push(`${init?.method ?? "GET"} ${String(url)}`);
+      if (init?.method === "DELETE") { pairs = []; return Response.json({ ok: true }); }
+      return Response.json({ pairs });
+    }, { preconnect: globalThis.fetch.preconnect }));
+    try {
+      await page.render(createElement(SettingsProvider, null, createElement(AgentCallsRows, { agents, watching: false })));
+      const remove = page.one<HTMLButtonElement>(".quick-replies-list button");
+      expect(page.one(".always-pair").textContent).toBe("claude on desk");
+      await act(async () => { remove.click(); });
+      expect(asked).toContain("DELETE /api/agent-tools/always?id=g1");
+      expect(page.container.querySelector(".always-pair")).toBeNull();
+    } finally { await page.close(); fetchSpy.mockRestore(); }
   });
 });

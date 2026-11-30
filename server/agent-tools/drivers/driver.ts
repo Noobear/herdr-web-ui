@@ -1,5 +1,6 @@
 import type { InterruptOutcome, SessionRef, SessionState, Wire } from "../../../shared/harness-contract.generated.ts";
 import type { refuse } from "../../../shared/harness-tool.ts";
+import type { PaneModelState } from "../../../shared/pane-model.ts";
 import type { ToolChild } from "../ledger.ts";
 import type { Run, RunStore } from "../runs.ts";
 
@@ -14,6 +15,8 @@ export interface Launch {
   readonly args: Record<string, unknown>;
   /** null while the run may still open this child; the refusal once its grant changed or its time ran out */
   readonly regranted: () => Refusal | null;
+  /** a lead agent opens it (FAP design 11): `args` may then ask the write mode, variables and a new workspace */
+  readonly lead?: boolean;
 }
 /**
  * One wire's way to drive a child (FAP design 2.2): the hub keeps every rule (tokens, depth, ownership, limits, audit)
@@ -38,4 +41,23 @@ export interface SessionDriver {
   interrupt(row: ToolChild, turn: unknown): Promise<Interrupted | Refusal>;
   /** ends the child, or refuses (a person holds it); the hub then drops its row */
   close(row: ToolChild, signal: AbortSignal): Promise<Refusal | null>;
+}
+
+export type ModelChange = { model: string } | { effort: string };
+/** A change the agent did not take, or that may not have reached it; `message` is the user's to read. */
+export class ModelChangeFailed extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ModelChangeFailed";
+  }
+}
+/**
+ * One pane's model and reasoning effort, asked and told as data on the wire that reaches its agent: the ACP child's
+ * session (acp-model.ts), or beside a terminal TUI its own server or control socket (terminal-model.ts). Keyed by pane,
+ * not by ledger row: the composer's switch serves a person's own panes too. `read` is null once the agent offers
+ * nothing; `change` throws ModelChangeFailed, and what `read` answers after it is the agent's word.
+ */
+export interface ModelControl {
+  read(): Promise<PaneModelState | null>;
+  change(change: ModelChange): Promise<void>;
 }

@@ -176,6 +176,26 @@ Only delegated children with a supported adapter advertise form elicitation, nev
 Unknown session forms are not accepted on the parent's behalf. This follows the question/approval
 split of T3 Code's `DelegatedTaskQuestionReactor` (MIT); no code was copied.
 
+### Lead agents
+
+**Lead agents** (Settings, under **Let agents call other agents**; off unless you turn it on) is for an
+agent that runs other agents for hours, such as an orchestrator with one worker per task. With it on, an
+agent you started on this PC (a depth-0 run: a pane, or an agent Ovis launched) may:
+
+- open an OmO child that edits files and runs commands as you (`mode: "write"`: OmO's `full-access`
+  preset, under any preset or rule you saved in OmO), only with a git checkout as its `cwd` (never the home folder or a folder above it);
+- give it `env` (`TMPDIR` and `DORI_*` only) and a workspace of its own
+  (`place: {"workspace": "new", "name": "..."}`, shown under the checkout's repository);
+- keep giving it tasks for 24 hours instead of 60 minutes (at most 32 such children on the PC), tasks
+  of several lines for OmO;
+- read what the child reports (`agent_report` in the child, `read {what: "reports"}` in the lead; the
+  lead's event stream says when one came), never typed into the lead's terminal;
+- take its children back after it restarts: `open` answers a `claim` secret once, and
+  `claim {session, secret}` from the restarted lead moves the child to it and answers a new secret.
+
+Its children run past the lead's own pane. A person typing into one still takes it over. Turning the
+setting off stops every new task for those children at once; running turns are not stopped.
+
 ### From a pane hc started
 
 A pane opened outside Ovis (`hc run omo`, a lane another tool started) has no token. With neither
@@ -209,7 +229,9 @@ sets that hold and **Hand back** releases it; the sidebar marks a held child **S
 `POST /api/pane/turn/cancel-children {"pane_id":"t7"}` holds every ACP child pane `t7` started
 (its menu's **Stop agents it called**) and answers `held` (pane, `child_id`, `generation`) and
 `failed` (panes that did not take the hold).
-A driving device can cancel with agent tools off.
+A driving device can cancel with agent tools off; with them on, the answer also carries the hold's
+`receipt`. A device may also read, send, interrupt and close through `POST /api/fap` (it opens nothing there) (see
+[the contract](harness-contract.md#fap1)).
 
 The token travels only over the private Unix socket, not HTTP. A same-account program can read
 the token file: this is run attribution, not isolation from other programs of the same OS user.
@@ -222,5 +244,14 @@ there; another workspace answers `not_granted`. Its tasks are one line, and its 
 `end_from: "hook"` with `turn_end: "strong"` when Claude's Stop hook and a second fact agree.
 See [the terminal wire](harness-contract.md#capability-flags) for every rule.
 
-Starts elsewhere return `approval_required` and start nothing. Cross-machine approval cards,
-a depth setting in Settings and Windows transport are not implemented here.
+A start on another PC (`agent_open` with `on`: a PC `agent_machines` lists, and a `key`) shows a card on your
+pane that the owner answers; nothing starts there before an Allow. When the owner chose "Always allow this agent
+on <PC>", your later starts there need no card, until he removes that in Settings (then the sessions you opened
+under it refuse new tasks with `not_granted`). Until then the call answers
+`waiting_human`: call it again with the same key for the outcome (`not_granted` when denied, the `session` once
+started). A task for another PC fits the card (4000 characters), `place` does not apply there, and `wait_s` waits for the
+first turn once the start went, within what is left of the call. On a
+PC that runs its own Ovis the child is driven there, with the same calls; on a machine of herdr-core with no Ovis
+only agents whose mode is pinned on the command line start, and their results carry `fidelity: "guess"`: there is
+no transcript or hook there, only hc's reports and the screen. A depth setting in Settings and Windows transport
+are not implemented here.
