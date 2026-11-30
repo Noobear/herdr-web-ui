@@ -151,7 +151,13 @@ it("keeps a holder whose runtime came up seconds after the kernel started its pr
     expect(heldSessionIds(dir, 55, 100_000, undefined, boot)).toEqual([]);
     expect(heldSessionIds(dir, 56, 100_000, undefined, boot)).toEqual([]);
     expect(heldSessionIds(dir, 57, 100_000, undefined, boot)).toEqual(["no-boot-in-time"]);
-    expect(heldSessionIds(dir, 58, 100_000, undefined, boot)).toEqual(["drifted-boot"]);
+    const days = (n: number) => 100_000 + n * 86_400_000;
+    expect(heldSessionIds(dir, 58, 100_000, undefined, boot, days(5))).toEqual(["drifted-boot"]);
+    // a process that started a minute ago: 3.7 s apart is a clock step or another host, not drift
+    expect(heldSessionIds(dir, 58, 100_000, undefined, boot, 160_000)).toEqual([]);
+    hold("boot-15s-off", 59, 109_300, boot + 15_000);
+    expect(heldSessionIds(dir, 59, 100_000, undefined, boot, days(5))).toEqual([]);
+    expect(heldSessionIds(dir, 59, 100_000, undefined, boot, days(60))).toEqual(["boot-15s-off"]);
     expect(heldSessionIds(dir, 52, 100_000, undefined, null)).toEqual([]);
     expect(heldSessionIds(dir, 57, 100_000, undefined, null)).toEqual(["no-boot-in-time"]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
