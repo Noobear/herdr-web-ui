@@ -563,12 +563,11 @@ p.machine-own-address {
 }
 
 /* each PC after the first opens with a line, so its row reads as the head of the workspaces under it
-   and not as one more workspace (the row is the same height, icon and inset as theirs) */
+   and not as one more workspace (the row is the same height, icon and inset as theirs); the line takes no
+   space, so a folded PC still meets the next and an open one keeps its --space-2 gap (DESIGN.md, issue 2617) */
 .machine-group:not([hidden]) ~ .machine-group:not([hidden]),
 .machine-group:not([hidden]) ~ .machine-header {
-  margin-top: var(--space-2);
   border-top: var(--hairline) solid var(--border);
-  padding-top: var(--space-2);
 }
 
 /* a PC dragged over another's group: the line says where it lands, as a workspace row's does (Sidebar.css) */
