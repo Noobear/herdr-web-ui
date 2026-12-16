@@ -10,7 +10,8 @@ import { SOLID_RULE_RE } from "../../dialogs/shared.ts";
 
 export type CodexStatus = { focus: "single"; main: string } | { focus: "main" | "side"; main: string; side: string };
 
-const SHORTCUTS = /^← for agents(?: · (?:\? for shortcuts|esc to interrupt))?(?: · \^\/ for side)?(?:\s+⚠ .*)?$/;
+/** Codex right-aligns warnings or the state of a /goal in the same row. */
+const SHORTCUTS = /^← for agents(?: · (?:\? for shortcuts|esc to interrupt))?(?: · \^\/ for side)?(?:\s+⚠ .*|\s{2,}\S.*)?$/;
 const TOKEN = /^ov#[0-9a-f]{20}$/;
 const POSSIBLE = /ov#|[0-9a-f]{8}-[0-9a-f]{4}-/i;
 

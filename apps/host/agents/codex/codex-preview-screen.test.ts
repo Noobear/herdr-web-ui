@@ -39,6 +39,14 @@ describe("Codex reply preview", () => {
     expect(codexDisplayStatus(shown.slice(1), null)).toBeNull();
     expect(codexDisplayStatus(shown.replace("Ask Codex to do anything", "a draft"), null)).toBeNull();
   });
+  it("reads the status ID beside a right-aligned goal state or warning", () => {
+    const main = "01a278c8-a4d8-7bb3-8f99-82628e04046f";
+    for (const right of ["Pursuing goal (3s)", "Goal paused (/goal resume)", "Goal achieved (15m)", "⚠ 2 warnings · f2 to view"]) {
+      const shown = (gap: string) => [rule, "› Ask Codex to do anything", rule, `${model} · ${main}`, `  ← for agents · ? for shortcuts${gap}${right}`].join("\n");
+      expect(codexDisplayStatus(shown(" ".repeat(40)), null)).toEqual({ focus: "single", main });
+    }
+    expect(codexDisplayStatus([rule, "› Ask Codex to do anything", rule, `${model} · ${main}`, "  ← for agents and more"].join("\n"), null)).toBeNull();
+  });
   it("reads just the current answer with its paragraph breaks and wraps", () => {
     const text = screen("• Amberlake is a small village on a river. The first ferry leaves at dawn with the morning papers. The train stops at",
       "  the bridge before the tracks turn south.", "", "  Here is the timetable, in local time.", "", "  1. The northbound train leaves at 7 AM.");
