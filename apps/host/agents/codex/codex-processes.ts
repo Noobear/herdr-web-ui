@@ -233,6 +233,17 @@ export async function windowsShellCodex(
   );
 }
 
+/**
+ * The native Codex each npm launcher (`node codex.js`) among these runs as its direct child. On Windows herdr can name
+ * the launcher alone, and only the child holds the rollout, its lock and the store.
+ */
+async function windowsNativeCodex(launchers: readonly { pid: number }[], table: () => Promise<ProcessRow[]>): Promise<{ pid: number; argv: string[] }[]> {
+  const rows = await table();
+  const parents = new Map(rows.map((row) => [row.pid, row.parent]));
+  return launchers.flatMap(({ pid }) => descendantProcesses(rows, pid).filter((entry) => parents.get(entry.pid) === pid
+    && isCodexExecutable(entry.argv) && !isCodexInterpreter(entry.argv[0] ?? "")));
+}
+
 export async function codexProcessesOf(
   paneId: string,
   known?: ProcessInfo | null,
@@ -274,6 +285,13 @@ export async function codexProcessesOf(
       if (descendants && descendants.length > 0) {
         return { list: descendants, key: descendants.map((process) => process.pid).sort((left, right) => left - right).join(",") };
       }
+    }
+  }
+  if (list.length > 0 && platform === "win32" && !processInfo?.other_machine && list.every((process) => isCodexInterpreter(process.argv?.[0] ?? ""))) {
+    const natives = await windowsNativeCodex(list, table);
+    if (natives.length > 0) {
+      const both = [...list, ...natives];
+      return { list: both, key: both.map((process) => process.pid).sort((left, right) => left - right).join(",") };
     }
   }
   if (list.length === 0) {

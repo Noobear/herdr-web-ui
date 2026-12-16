@@ -719,6 +719,25 @@ it("resolves Windows codex descendants under shell_pid when foreground_processes
   expect(nonWindowsTableCalls).toBe(0);
 });
 
+it("adds the native Codex an npm launcher runs when herdr names the launcher alone on Windows", async () => {
+  const launcher = { pid: 1003, name: "node.exe", argv: ["C:\\nodejs\\node.exe", "C:\\npm/node_modules/@openai/codex/bin/codex.js"] };
+  const native = { pid: 1004, parent: 1003, path: "C:\\npm\\codex.exe", commandLine: "C:\\npm\\codex.exe resume x", started: 130 };
+  const rows: ProcessRow[] = [
+    { pid: 1003, parent: 1001, path: "C:\\nodejs\\node.exe", commandLine: "node.exe codex.js", started: 120 },
+    native,
+    // a tool of that Codex, and a process from before the launcher took its number, are not its native Codex
+    { pid: 1005, parent: 1004, path: "C:\\npm\\codex.exe", commandLine: "codex.exe exec hi", started: 140 },
+    { pid: 1006, parent: 1003, path: "C:\\npm\\codex.exe", commandLine: "codex.exe", started: 110 },
+  ];
+  const info = { pane_id: "codex-pane", shell_pid: 1001, foreground_processes: [launcher] };
+  const resolved = await codexProcessesOf("codex-pane", info, "win32", async () => rows);
+  expect(resolved.list.map((entry) => entry.pid)).toEqual([1003, 1004]);
+  expect(resolved.key).toBe("1003,1004");
+  // an unreadable table leaves the launcher, which holds nothing; other platforms are not asked
+  expect((await codexProcessesOf("codex-pane", info, "win32", async () => [])).key).toBe("1003");
+  expect((await codexProcessesOf("codex-pane", info, "darwin", async () => rows)).key).toBe("1003");
+});
+
 it("fails closed when the Windows process table cannot be read for codex shell_pid", async () => {
   expect(await windowsShellCodex(1001, async () => [])).toBeNull();
   const shellOnly = {

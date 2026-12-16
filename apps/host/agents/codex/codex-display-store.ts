@@ -3,7 +3,7 @@ import { matchesCodexStatusMarker } from "../../../../packages/protocol/codex-st
 import type { HerdrPane } from "../../../../packages/protocol/protocol.ts";
 import { codexHistorySegments, rolloutThread } from "./codex.ts";
 import type { CodexStatus } from "./codex-display-status.ts";
-import { heldThreadIds } from "./codex-held-threads.ts";
+import { heldThreadIds, windowsThreadHolder } from "./codex-held-threads.ts";
 import { openCodexStore } from "./codex-home.ts";
 import { interactiveCodexRollout, rolloutHeader, storeRolloutPath } from "./codex-rollout-paths.ts";
 import { record, string, UUID } from "./codex-transcript-parser.ts";
@@ -52,6 +52,12 @@ export async function loadedCodexView(home: string, request: string | StatusRead
     if (!main || !UUID.test(main)) return null;
     const split = status && status.focus !== "single";
     const side = split ? statusId(status.side, ids, now) : null;
+    if (process.platform === "win32") {
+      for (const id of side ? [main, side] : [main]) {
+        const holder = held.has(id) ? await windowsThreadHolder(home, id) : null;
+        if (holder) held.set(id, holder);
+      }
+    }
     const root = held.get(main);
     if (!root || root.exec || root.unverified || split && (!side || main === side)) return null;
     const threadId = side ?? main;

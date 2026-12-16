@@ -1,10 +1,11 @@
 import type { HerdrPane } from "../../../../packages/protocol/protocol.ts";
 import { paneRead } from "../../herdr/client.ts";
 import { processStartedAt, processStartIdentity } from "../../platform/process-start.ts";
+import { windowsProcessStarted } from "../../platform/windows-processes.ts";
 import { codexHistoryTail, defaultCodexHome, loadedRollouts, rolloutThread } from "./codex.ts";
-import { codexArgsAt, codexConversationMode } from "./codex-executable.ts";
+import { codexArgsAt, codexConversationMode, isCodexInterpreter } from "./codex-executable.ts";
 import { footedTurnOwner } from "./codex-footed.ts";
-import { certainProcessCodexHome, paneProcessStore } from "./codex-home.ts";
+import { certainProcessCodexHome, paneProcessStore, windowsCodexHome } from "./codex-home.ts";
 import { codexProcessesOf } from "./codex-processes.ts";
 import { interactiveCodexArgs } from "./codex-resume-argv.ts";
 import type { CodexResumeHint } from "./codex-resume-hint.ts";
@@ -16,6 +17,9 @@ import { loadedCodexView, type LoadedView } from "./codex-display-store.ts";
 import { record } from "./codex-transcript-parser.ts";
 import { tipStripped } from "./tip/codex-tip.ts";
 
+/** Windows tells a process's start through its own handle (process-start.ts answers null there). */
+const birthOf = (pid: number) => process.platform === "win32" ? windowsProcessStarted(pid) ?? null : processStartIdentity(pid);
+
 type CodexDisplayProcess = { home: string; birth: number; pid: number };
 
 export async function codexDisplayProcess(pane: HerdrPane, configuredHome?: string): Promise<CodexDisplayProcess | null> {
@@ -26,21 +30,24 @@ async function displayLaunch(pane: HerdrPane, configuredHome?: string) {
   if (pane.agent !== "codex") return null;
   try {
     const { list, key } = await codexProcessesOf(pane.pane_id);
-    const front = list[0];
-    if (!front?.argv || key !== String(front.pid) || codexConversationMode(front.argv) !== "local") return null;
+    // Windows lists the npm launcher beside the native Codex it runs, which alone holds the store
+    const native = process.platform === "win32" && list.length === 2 ? list.filter(({ argv }) => !isCodexInterpreter(argv?.[0] ?? "")) : list;
+    const front = native[0];
+    if (!front?.argv || native.length !== 1 || key !== list.map(({ pid }) => pid).sort((left, right) => left - right).join(",") || codexConversationMode(front.argv) !== "local") return null;
     const args = front.argv.slice(codexArgsAt(front.argv)!);
     if (!interactiveCodexArgs(args)) return null;
     const pid = front.pid;
-    const birth = processStartIdentity(pid);
+    const birth = birthOf(pid);
     if (birth === null) return null;
-    let home = await certainProcessCodexHome(pid, front.argv);
+    let home = process.platform === "win32" ? windowsCodexHome(pid, birth, configuredHome ?? defaultCodexHome())
+      : await certainProcessCodexHome(pid, front.argv);
     if (home === null) {
       const store = await paneProcessStore(front, configuredHome ?? defaultCodexHome());
       if (store?.lockHolderBirth !== birth) return null;
       home = store.home;
     }
     if (configuredHome && home !== configuredHome) return null;
-    return processStartIdentity(pid) === birth ? { owner: { pid, home, birth }, args } : null;
+    return birthOf(pid) === birth ? { owner: { pid, home, birth }, args } : null;
   } catch { return null; }
 }
 
@@ -73,7 +80,7 @@ export async function codexDisplayRollout(pane: HerdrPane, hint: CodexResumeHint
     if (status !== undefined) {
       if (!status || !statusConfigured(home, args, status)) return null;
       const view = await loadedCodexView(home, { status, pane, hint: hint?.threadId }, pid);
-      if (!view || processStartIdentity(pid) !== birth) return null;
+      if (!view || birthOf(pid) !== birth) return null;
       return { ...owner, path: view.path, view, editor: columns ? columns[columns.focus] : live };
     }
     if (!columns && /│|Side from main thread|Ask a follow-up question/.test(live)) return null;
@@ -102,8 +109,8 @@ export async function codexDisplayRollout(pane: HerdrPane, hint: CodexResumeHint
       if (!side || header?.id !== side || header.thread_source !== "tui_side_chat"
         || header.forked_from_id !== id || record(header.history_base).thread_id !== id
         || loaded.get(child.path)?.segments.at(-2)?.path !== path) return null;
-      return processStartIdentity(pid) === birth ? { ...owner, path: child.path, side } : null;
+      return birthOf(pid) === birth ? { ...owner, path: child.path, side } : null;
     }
-    return processStartIdentity(pid) === birth ? { path, ...owner } : null;
+    return birthOf(pid) === birth ? { path, ...owner } : null;
   } catch { return null; }
 }
