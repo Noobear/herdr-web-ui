@@ -93,9 +93,10 @@ export async function answerPrompt(request: Pick<Request, "signal">, body: Promp
       if (heldId !== null ? !options.approvals!.holds(body.pane_id, approvalDialog(prompt)!, heldId)
         : (await withPlanFile(prompt, options.claudeTranscript?.(body.pane_id)))!.id !== body.prompt_id) return promptChanged();
       log.matched = true;
-      waitedOn = waitingKindOf(prompt) !== undefined;
-
       const parsedPrompt = parsedByPublicPrompt.get(prompt);
+      // "Show the question" only scrolls the waiting dialog back into view; the agent is still waiting for an answer.
+      waitedOn = waitingKindOf(prompt) !== undefined && parsedPrompt?.responder !== "claude-scrolled";
+
       const liveQuestion = agentDriver(agent).prompt?.live;
       const matchedEntry = askingByPublicPrompt.get(prompt);
       answeredAsking = waitedOn ? promptAskingId(prompt, parsedPrompt) : undefined;
@@ -1065,7 +1066,7 @@ export async function answerPrompt(request: Pick<Request, "signal">, body: Promp
       // other dialogs close a moment after the key too, and get the same wait
       if (responder === "claude-question" || responder === "claude-submit"
         || responder === "claude-approval" || responder === "claude-plan" || responder === "claude-confirm") form.still = claudeStepStill(parsedByPublicPrompt.get(target)!);
-      else if (target.steps) form.still = sameContent(contentId(target));
+      else if (target.steps || responder === "claude-scrolled") form.still = sameContent(contentId(target));
       else if (responder === "claude-model" || responder === "claude-effort" || responder === "codex-model") form.still = sameContent(lastSeen ?? contentId(target));
       else if (form.record !== undefined) form.still = sameContent(contentId(target));
       return jsonResponse({ ok: true });
